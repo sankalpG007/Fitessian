@@ -320,10 +320,20 @@ export default function App() {
       {!openRouterReady && (
         <div className="shrink-0 bg-amber-500/10 border-b border-amber-500/20 px-3 sm:px-5 py-1.5">
           <div className="max-w-2xl mx-auto flex items-center justify-between gap-2 text-[11px] text-amber-300">
-            <span className="inline-flex items-center gap-2">
-              <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-              Add your free OpenRouter API key in Settings → AI &amp; Data (or{' '}
-              <code className="font-mono text-amber-200">VITE_OPENROUTER_API_KEY</code>).
+            <span className="inline-flex items-start gap-2 leading-relaxed">
+              <AlertCircle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+              <span>
+                create your OpenRouter key from{' '}
+                <a
+                  href="https://openrouter.ai/keys"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline font-semibold text-amber-200 hover:text-white"
+                >
+                  OpenRouter website
+                </a>{' '}
+                and copy the generated key and then come here go to &quot;menu -&gt; AI &amp; Data -&gt; Paste your key -&gt; Save key&quot;
+              </span>
             </span>
             <button
               type="button"

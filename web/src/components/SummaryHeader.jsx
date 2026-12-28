@@ -9,6 +9,7 @@ import {
   Flame,
   Plus,
 } from 'lucide-react';
+import InstallAppButton from './InstallAppButton.jsx';
 
 const GOAL_LABELS = {
   weight_loss: 'Weight Loss',
@@ -155,6 +156,8 @@ export default function SummaryHeader({
                 <ChevronRight className="h-3.5 w-3.5" />
               </button>
             </div>
+
+            <InstallAppButton variant="header" />
 
             <button
               type="button"

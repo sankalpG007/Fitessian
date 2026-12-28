@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { X, Target, Scale, Plus, KeyRound, Download, Upload, Check, Sparkles, RotateCcw } from 'lucide-react';
 import WeightChart from './WeightChart.jsx';
+import InstallAppButton from './InstallAppButton.jsx';
 import { getOpenRouterApiKey, saveOpenRouterApiKey } from '../lib/storage.js';
 
 export default function SettingsModal({
@@ -300,6 +301,11 @@ export default function SettingsModal({
                   />
                 </div>
                 {dataStatus && <p className="text-[11px] text-emerald-400">{dataStatus}</p>}
+              </div>
+
+              <div className="border-t border-white/[0.07] pt-3 space-y-2">
+                <div className="text-xs font-medium text-zinc-300">Install App</div>
+                <InstallAppButton variant="modal" />
               </div>
 
               {onSwitchUser && (
