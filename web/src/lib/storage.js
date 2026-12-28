@@ -1,6 +1,6 @@
 import Dexie from 'dexie';
 
-const OPENROUTER_KEY_STORAGE = 'fitsnack_openrouter_api_key_v1';
+const OPENROUTER_KEY_STORAGE = 'fitessian_openrouter_api_key_v1';
 
 export const DEFAULT_GOALS = {
   calories: 2000,
@@ -9,7 +9,7 @@ export const DEFAULT_GOALS = {
   fat_g: 65,
 };
 
-export const db = new Dexie('FitSnackDB');
+export const db = new Dexie('FitessianDB');
 
 db.version(1).stores({
   user_goals: 'id, daily_calories, protein_g, carbs_g, fat_g, updated_at',
@@ -344,7 +344,7 @@ export async function exportDatabase() {
   ]);
 
   return {
-    app: 'FitSnack',
+    app: 'Fitessian',
     version: 3,
     exported_at: new Date().toISOString(),
     data: {

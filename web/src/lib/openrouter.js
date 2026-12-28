@@ -27,7 +27,7 @@ function buildSystemPrompt({ goals, recentEntries, summary, dateStr, userProfile
   const cLeft = Math.max(0, Math.round((goals.carbs_g || 0) - (summary.carbs || 0)));
   const fLeft = Math.max(0, Math.round((goals.fat_g || 0) - (summary.fat || 0)));
 
-  return `You are FitSnack, a dedicated, encouraging personal nutrition and fitness coach for ${userName}.
+  return `You are Fitessian, a dedicated, encouraging personal nutrition and fitness coach for ${userName}.
 Today's log date: ${dateStr}
 User profile: Name=${userName} | Goal=${userGoal} | Diet=${dietStyle}
 User daily goals: ${goals.calories} kcal | P: ${goals.protein_g}g | C: ${goals.carbs_g}g | F: ${goals.fat_g}g
@@ -87,8 +87,8 @@ async function callOpenRouter({ model, apiKey, systemPrompt, userContent }) {
     headers: {
       Authorization: `Bearer ${apiKey}`,
       'Content-Type': 'application/json',
-      'HTTP-Referer': typeof window !== 'undefined' ? window.location.origin : 'https://fitsnack.app',
-      'X-Title': 'FitSnack',
+      'HTTP-Referer': typeof window !== 'undefined' ? window.location.origin : 'https://fitessian.app',
+      'X-Title': 'Fitessian',
     },
     body: JSON.stringify(payload),
   });

@@ -191,7 +191,7 @@ export default function OnboardingModal({ open, initialProfile, allowClose = fal
                 <Flame className="h-4 w-4 text-emerald-400" />
               </div>
               <div>
-                <h2 className="text-sm font-bold text-zinc-50 tracking-tight">FitSnack Wellness</h2>
+                <h2 className="text-sm font-bold text-zinc-50 tracking-tight">Fitessian Wellness</h2>
                 <p className="text-[11px] text-emerald-300/80">
                   Step {step + 1} of 4 — {stepLabels[step]}
                 </p>

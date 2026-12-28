@@ -1,6 +1,6 @@
 {
-  "name": "FitSnack - AI Food & Fitness Tracker",
-  "short_name": "FitSnack",
+  "name": "Fitessian - AI Food & Fitness Tracker",
+  "short_name": "Fitessian",
   "description": "Conversational AI food, macro, hydration, and workout tracker",
   "start_url": "/",
   "display": "standalone",

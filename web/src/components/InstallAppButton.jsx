@@ -77,8 +77,8 @@ export default function InstallAppButton({ variant = 'header' }) {
           type="button"
           onClick={handleClick}
           className="inline-flex items-center gap-1 px-2 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/30 text-[11px] font-semibold text-emerald-300 transition shrink-0"
-          title="Install FitSnack App"
-          aria-label="Install FitSnack App"
+          title="Install Fitessian App"
+          aria-label="Install Fitessian App"
         >
           <Smartphone className="h-3.5 w-3.5" />
           <span className="hidden sm:inline">Install App</span>
@@ -97,7 +97,7 @@ export default function InstallAppButton({ variant = 'header' }) {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2 text-sm font-bold text-zinc-100">
                 <Share className="h-4 w-4 text-emerald-400" />
-                Install FitSnack
+                Install Fitessian
               </div>
               <button
                 type="button"
@@ -110,8 +110,8 @@ export default function InstallAppButton({ variant = 'header' }) {
             </div>
             <p className="text-xs text-zinc-300 leading-relaxed">
               {ios
-                ? "Tap the Share icon in your browser, then select 'Add to Home Screen' to install FitSnack."
-                : "Open your browser menu (⋮) and select 'Add to Home Screen' or 'Install app' to install FitSnack."}
+                ? "Tap the Share icon in your browser, then select 'Add to Home Screen' to install Fitessian."
+                : "Open your browser menu (⋮) and select 'Add to Home Screen' or 'Install app' to install Fitessian."}
             </p>
             <button
               type="button"

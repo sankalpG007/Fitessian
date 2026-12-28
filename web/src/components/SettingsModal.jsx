@@ -276,7 +276,7 @@ export default function SettingsModal({
               </form>
 
               <div className="border-t border-white/[0.07] pt-3 space-y-2">
-                <div className="text-xs font-medium text-zinc-300">IndexedDB Backup (FitSnackDB)</div>
+                <div className="text-xs font-medium text-zinc-300">IndexedDB Backup (FitessianDB)</div>
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
