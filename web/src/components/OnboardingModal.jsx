@@ -67,10 +67,29 @@ function computePlan({ gender, age, heightCm, weightKg, targetWeightKg, activity
     timelineText = 'At your target weight';
   }
 
-  const diet = DIET_STYLES.find((d) => d.id === dietStyle) || DIET_STYLES[0];
-  const protein_g = Math.round((targetCalories * diet.p) / 4);
-  const carbs_g = Math.round((targetCalories * diet.c) / 4);
-  const fat_g = Math.round((targetCalories * diet.f) / 9);
+  let protein_g;
+  let carbs_g;
+  let fat_g;
+
+  if (goal === 'keto' || dietStyle === 'keto') {
+    protein_g = Math.round((targetCalories * 0.25) / 4);
+    carbs_g = Math.round((targetCalories * 0.05) / 4);
+    fat_g = Math.round((targetCalories * 0.7) / 9);
+  } else {
+    // Realistic body-weight-based protein (avoids excessive 300g+ targets on bulk calories)
+    let perKg = goal === 'weight_loss' || goal === 'muscle_gain' ? 1.8 : 1.5;
+    if (dietStyle === 'high_protein') perKg = Math.min(2.2, perKg + 0.2);
+    if (dietStyle === 'low_fat') perKg = Math.min(2.0, perKg);
+    protein_g = Math.round(Math.min(2.2 * weightKg, perKg * weightKg));
+
+    // Fat: 25% of calories (or 15% for low-fat), floored at 0.8g/kg for hormone health
+    const fatRatio = dietStyle === 'low_fat' ? 0.18 : 0.25;
+    fat_g = Math.round(Math.max(0.8 * weightKg, (targetCalories * fatRatio) / 9));
+
+    // Carbs: remaining calories / 4 to fuel workouts cleanly
+    const remainingCal = Math.max(0, targetCalories - protein_g * 4 - fat_g * 9);
+    carbs_g = Math.round(remainingCal / 4);
+  }
 
   return {
     bmr: Math.round(bmr),

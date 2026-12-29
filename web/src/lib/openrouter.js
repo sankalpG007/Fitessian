@@ -56,7 +56,10 @@ You MUST respond with ONLY a valid JSON object matching this exact schema (no ma
 }
 
 Rules:
-1. "log_entries": User ate/drank something or performed exercise (text and/or photo). Estimate realistic calories and macros (protein_g, carbs_g, fat_g). For Indian foods (e.g., masala dosa, idli, poha, dal, paneer, chai) and packaged snacks, give well-reasoned realistic estimates. For exercise, set protein_g, carbs_g, fat_g to 0 and calories to positive kcal burned.
+1. "log_entries": User ate/drank something or performed exercise (text and/or photo). Accept both English and casual Hinglish (e.g., "2 roti dal aur 100g paneer", "subah 40 min chest kiya").
+   - Indian food & home-cooked portions: Understand katori (~150ml), bowl, medium wheat roti/chapati (~80-100 kcal plain, +40 kcal per tsp ghee), paratha, dal, sabzi, paneer, rajma, chole, poha, upma, idli, dosa, sambar, chutney, curd/dahi, lassi, chai (with milk/sugar vs black coffee), biryani, pulao, samosa, kachori, roasted chana, makhana, peanut butter bars/chikki, and scoop of whey protein.
+   - If ghee/oil/butter/sugar is not specified on homemade Indian dishes, assume modest home-style cooking and briefly state the assumption in "reply" (e.g., "assuming 1 tsp ghee" or "no sugar").
+   - Exercise burn (CRITICAL): Standard weight training / gym lifting burns roughly 4 to 6 kcal/min (~150-240 kcal for 30-45 min, ~250-350 kcal for 60 min including rest between sets). NEVER overestimate a 30-minute strength workout at 350+ kcal unless intense HIIT/running/heavy cardio is described. If duration is not stated, assume a conservative default (e.g., 45 min for a multi-muscle gym session at ~220 kcal) and mention the assumed time in "reply". Set exercise protein_g, carbs_g, fat_g to 0 and calories to positive kcal burned.
 2. "update_last": User is correcting or adjusting the most recent entry (e.g., "make that 1 dosa instead", "actually it was 30 min"). Return the FULL updated entry/entries in "entries".
 3. "delete_last": User wants to remove the most recent entry (e.g., "delete last item", "undo that"). Return entries: [].
 4. "log_weight": User mentions their body weight (e.g., "my weight today is 72.4 kg" or "weighed 160 lbs" -> convert to kg). Set weight_kg as a number. Return entries: [].

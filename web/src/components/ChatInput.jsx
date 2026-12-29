@@ -139,7 +139,11 @@ export default function ChatInput({ onSend, disabled }) {
                 handleSubmit(e);
               }
             }}
-            placeholder={listening ? 'Listening...' : 'Log food, workout, or weight...'}
+            placeholder={
+              listening
+                ? 'Listening...'
+                : 'e.g. 2 roti, 1 katori dal, 100g paneer or 45 min gym...'
+            }
             className="flex-1 bg-transparent text-base sm:text-sm text-zinc-100 placeholder:text-zinc-500 py-2 px-1 resize-none max-h-28 focus:outline-none"
           />
 
