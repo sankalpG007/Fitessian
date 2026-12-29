@@ -21,6 +21,9 @@ import {
   saveAppsScriptUrl,
   getSyncId,
   saveSyncId,
+  getLastSyncedAt,
+  getAutoSyncEnabled,
+  setAutoSyncEnabled,
 } from '../lib/cloudSync.js';
 
 export default function SettingsModal({
@@ -51,6 +54,7 @@ export default function SettingsModal({
   const [cloudStatus, setCloudStatus] = useState('');
   const [cloudBusy, setCloudBusy] = useState(false);
   const [lastSyncedAt, setLastSyncedAt] = useState('');
+  const [autoSync, setAutoSync] = useState(() => getAutoSyncEnabled());
   const [confirmReset, setConfirmReset] = useState(false);
   const fileInputRef = useRef(null);
 
@@ -61,6 +65,9 @@ export default function SettingsModal({
       setApiKeyInput(getOpenRouterApiKey());
       setScriptUrlInput(getAppsScriptUrl());
       setSyncIdInput(getSyncId());
+      setAutoSync(getAutoSyncEnabled());
+      const storedSync = getLastSyncedAt();
+      setLastSyncedAt(storedSync ? new Date(storedSync).toLocaleString() : '');
       setDataStatus('');
       setCloudStatus('');
       setKeySavedToast(false);
@@ -337,7 +344,21 @@ export default function SettingsModal({
               </form>
 
               <div className="border-t border-white/[0.07] pt-3 space-y-2.5">
-                <div className="text-xs font-medium text-zinc-300">Cloud Sync (Google Sheets)</div>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="text-xs font-medium text-zinc-300">Cloud Sync (Google Sheets)</div>
+                  <label className="inline-flex items-center gap-1.5 text-[11px] text-zinc-300 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={autoSync}
+                      onChange={(e) => {
+                        const next = setAutoSyncEnabled(e.target.checked);
+                        setAutoSync(next);
+                      }}
+                      className="accent-emerald-500 h-3.5 w-3.5 rounded"
+                    />
+                    Auto-Sync
+                  </label>
+                </div>
                 <input
                   type="url"
                   value={scriptUrlInput}

@@ -1,5 +1,45 @@
 const APPS_SCRIPT_URL_KEY = 'fitessian_apps_script_url';
 const SYNC_ID_KEY = 'fitessian_sync_id';
+const LAST_SYNCED_AT_KEY = 'fitessian_last_synced_at';
+const AUTO_SYNC_KEY = 'fitessian_auto_sync_enabled';
+
+export function getLastSyncedAt() {
+  try {
+    return localStorage.getItem(LAST_SYNCED_AT_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+export function setLastSyncedAt(iso) {
+  try {
+    if (iso) localStorage.setItem(LAST_SYNCED_AT_KEY, iso);
+    else localStorage.removeItem(LAST_SYNCED_AT_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function getAutoSyncEnabled() {
+  try {
+    const raw = localStorage.getItem(AUTO_SYNC_KEY);
+    if (raw === null) {
+      return Boolean(getAppsScriptUrl() && getSyncId());
+    }
+    return raw === 'true';
+  } catch {
+    return false;
+  }
+}
+
+export function setAutoSyncEnabled(enabled) {
+  try {
+    localStorage.setItem(AUTO_SYNC_KEY, enabled ? 'true' : 'false');
+    return Boolean(enabled);
+  } catch {
+    return Boolean(enabled);
+  }
+}
 
 export function getAppsScriptUrl() {
   try {
@@ -69,9 +109,11 @@ export async function saveCloudBackup(syncId, data, scriptUrl) {
     throw new Error(json.error || 'Failed to save cloud backup.');
   }
 
+  const updatedAt = json.updated_at || new Date().toISOString();
+  setLastSyncedAt(updatedAt);
   return {
     ok: true,
-    updated_at: json.updated_at || new Date().toISOString(),
+    updated_at: updatedAt,
   };
 }
 

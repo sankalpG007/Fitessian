@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState, useCallback } from 'react';
+import React, { useEffect, useMemo, useState, useCallback, useRef } from 'react';
 import { AlertCircle } from 'lucide-react';
 import SummaryHeader from './components/SummaryHeader.jsx';
 import ChatFeed from './components/ChatFeed.jsx';
@@ -7,7 +7,15 @@ import ChatInput from './components/ChatInput.jsx';
 import SettingsModal from './components/SettingsModal.jsx';
 import OnboardingModal from './components/OnboardingModal.jsx';
 import { isOpenRouterConfigured, parseWithOpenRouter } from './lib/openrouter.js';
-import { saveCloudBackup, loadCloudBackup } from './lib/cloudSync.js';
+import {
+  saveCloudBackup,
+  loadCloudBackup,
+  getAppsScriptUrl,
+  getSyncId,
+  getLastSyncedAt,
+  setLastSyncedAt,
+  getAutoSyncEnabled,
+} from './lib/cloudSync.js';
 import {
   DEFAULT_GOALS,
   getTodayStr,
@@ -46,6 +54,9 @@ export default function App() {
   const [onboardingOpen, setOnboardingOpen] = useState(false);
   const [userProfile, setUserProfile] = useState(null);
   const [openRouterReady, setOpenRouterReady] = useState(() => isOpenRouterConfigured());
+  const [syncStatus, setSyncStatus] = useState(null); // null | 'syncing' | 'synced' | 'offline'
+  const autoPushTimerRef = useRef(null);
+  const lastAutoPullRef = useRef(0);
 
   // Load global data from IndexedDB
   const reloadAll = useCallback(async (targetDate) => {
@@ -73,6 +84,90 @@ export default function App() {
   useEffect(() => {
     reloadAll(dateStr);
   }, [dateStr, reloadAll]);
+
+  // --- Silent Auto-Sync (Pull on load/focus + Debounced Push) ---
+  const performAutoPull = useCallback(async () => {
+    const url = getAppsScriptUrl();
+    const id = getSyncId();
+    if (!url || !id || !getAutoSyncEnabled()) {
+      setSyncStatus(null);
+      return;
+    }
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      setSyncStatus('offline');
+      return;
+    }
+    const now = Date.now();
+    if (now - lastAutoPullRef.current < 30000) return;
+    lastAutoPullRef.current = now;
+
+    try {
+      setSyncStatus('syncing');
+      const res = await loadCloudBackup(id, url);
+      if (res?.ok && res.data && res.updated_at) {
+        const localIso = getLastSyncedAt();
+        if (!localIso || new Date(res.updated_at).getTime() > new Date(localIso).getTime()) {
+          await importDatabase(res.data);
+          setLastSyncedAt(res.updated_at);
+          await reloadAll(dateStr);
+        }
+      }
+      setSyncStatus('synced');
+    } catch {
+      setSyncStatus(navigator.onLine ? null : 'offline');
+    }
+  }, [dateStr, reloadAll]);
+
+  useEffect(() => {
+    performAutoPull();
+
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') performAutoPull();
+    };
+    const onFocus = () => performAutoPull();
+    const onOffline = () => setSyncStatus('offline');
+    const onOnline = () => performAutoPull();
+
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('focus', onFocus);
+    window.addEventListener('offline', onOffline);
+    window.addEventListener('online', onOnline);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('focus', onFocus);
+      window.removeEventListener('offline', onOffline);
+      window.removeEventListener('online', onOnline);
+    };
+  }, [performAutoPull]);
+
+  const scheduleAutoPush = useCallback(() => {
+    const url = getAppsScriptUrl();
+    const id = getSyncId();
+    if (!url || !id || !getAutoSyncEnabled()) return;
+    if (autoPushTimerRef.current) clearTimeout(autoPushTimerRef.current);
+
+    autoPushTimerRef.current = setTimeout(async () => {
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        setSyncStatus('offline');
+        return;
+      }
+      try {
+        setSyncStatus('syncing');
+        const backup = await exportDatabase();
+        const res = await saveCloudBackup(id, backup, url);
+        if (res?.updated_at) setLastSyncedAt(res.updated_at);
+        setSyncStatus('synced');
+      } catch {
+        setSyncStatus(navigator.onLine ? null : 'offline');
+      }
+    }, 2000);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (autoPushTimerRef.current) clearTimeout(autoPushTimerRef.current);
+    };
+  }, []);
 
   // Daily summary calculation
   const summary = useMemo(() => {
@@ -185,6 +280,7 @@ export default function App() {
         const updatedWeights = await loadWeightLogs();
         setWeightLogs(updatedWeights);
       }
+      scheduleAutoPush();
     } catch (err) {
       const errMsg = await addMessage({
         log_date: dateStr,
@@ -219,6 +315,7 @@ export default function App() {
     });
     setMessages((prev) => [...prev, assistantMsg]);
     setEntries((prev) => [...prev, saved]);
+    scheduleAutoPush();
   }
 
   async function handleUpdateEntry(id, patch) {
@@ -226,6 +323,7 @@ export default function App() {
     if (updated) {
       setEntries((prev) => prev.map((e) => (e.id === id ? updated : e)));
       await refreshFavorites();
+      scheduleAutoPush();
     }
   }
 
@@ -233,6 +331,7 @@ export default function App() {
     await deleteEntry(id);
     setEntries((prev) => prev.filter((e) => e.id !== id));
     await refreshFavorites();
+    scheduleAutoPush();
   }
 
   async function handleToggleFavorite(entry) {
@@ -241,18 +340,21 @@ export default function App() {
     if (updated) {
       setEntries((prev) => prev.map((e) => (e.id === entry.id ? updated : e)));
       await refreshFavorites();
+      scheduleAutoPush();
     }
   }
 
   async function handleSaveGoals(newGoals) {
     const saved = await saveGoals(newGoals);
     setGoals(saved);
+    scheduleAutoPush();
   }
 
   async function handleAddWeight(targetDate, weightKg) {
     await upsertWeightLog(targetDate, weightKg, '');
     const updated = await loadWeightLogs();
     setWeightLogs(updated);
+    scheduleAutoPush();
   }
 
   async function handleExportData() {
@@ -284,7 +386,9 @@ export default function App() {
       throw new Error(res.error || 'No backup found for that Sync ID.');
     }
     await importDatabase(res.data);
+    if (res.updated_at) setLastSyncedAt(res.updated_at);
     await reloadAll(dateStr);
+    setSyncStatus('synced');
     return res;
   }
 
@@ -297,11 +401,13 @@ export default function App() {
     setGoals(savedGoals);
     setWeightLogs(updatedWeights);
     setOnboardingOpen(false);
+    scheduleAutoPush();
   }
 
   async function handleAddWater(deltaMl) {
     const updated = await addHydration(dateStr, deltaMl);
     setHydration(updated);
+    scheduleAutoPush();
   }
 
   async function handleSwitchUser() {
@@ -331,6 +437,7 @@ export default function App() {
         hydration={hydration}
         onAddWater={handleAddWater}
         onOpenSettings={() => setSettingsOpen(true)}
+        syncStatus={syncStatus}
       />
 
       {!openRouterReady && (

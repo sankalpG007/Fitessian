@@ -62,6 +62,7 @@ export default function SummaryHeader({
   hydration = { amount_ml: 0, goal_ml: 2500 },
   onAddWater,
   onOpenSettings,
+  syncStatus = null,
 }) {
   const isToday = dateStr === todayStr;
   const effectiveGoal = goals.calories + summary.exerciseCalories;
@@ -123,8 +124,38 @@ export default function SummaryHeader({
                   </span>
                 )}
               </div>
-              <div className="text-[10px] text-zinc-400 truncate">
-                {goalLabel} • {goals.calories.toLocaleString()} kcal
+              <div className="flex items-center gap-1.5 text-[10px] text-zinc-400 truncate">
+                <span className="truncate">
+                  {goalLabel} • {goals.calories.toLocaleString()} kcal
+                </span>
+                {syncStatus && (
+                  <span
+                    className={`inline-flex items-center gap-1 shrink-0 ${
+                      syncStatus === 'syncing'
+                        ? 'text-sky-300'
+                        : syncStatus === 'offline'
+                          ? 'text-amber-300'
+                          : 'text-emerald-300/90'
+                    }`}
+                  >
+                    <span
+                      className={`h-1.5 w-1.5 rounded-full ${
+                        syncStatus === 'syncing'
+                          ? 'bg-sky-400 animate-pulse'
+                          : syncStatus === 'offline'
+                            ? 'bg-amber-400'
+                            : 'bg-emerald-400'
+                      }`}
+                    />
+                    <span className="hidden sm:inline">
+                      {syncStatus === 'syncing'
+                        ? 'Syncing...'
+                        : syncStatus === 'offline'
+                          ? 'Offline'
+                          : 'Synced'}
+                    </span>
+                  </span>
+                )}
               </div>
             </div>
           </div>
