@@ -1,8 +1,27 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { X, Target, Scale, Plus, KeyRound, Download, Upload, Check, Sparkles, RotateCcw } from 'lucide-react';
+import {
+  X,
+  Target,
+  Scale,
+  Plus,
+  KeyRound,
+  Download,
+  Upload,
+  Check,
+  Sparkles,
+  RotateCcw,
+  CloudUpload,
+  CloudDownload,
+} from 'lucide-react';
 import WeightChart from './WeightChart.jsx';
 import InstallAppButton from './InstallAppButton.jsx';
 import { getOpenRouterApiKey, saveOpenRouterApiKey } from '../lib/storage.js';
+import {
+  getAppsScriptUrl,
+  saveAppsScriptUrl,
+  getSyncId,
+  saveSyncId,
+} from '../lib/cloudSync.js';
 
 export default function SettingsModal({
   open,
@@ -14,6 +33,8 @@ export default function SettingsModal({
   currentDate,
   onExportData,
   onImportData,
+  onCloudPush,
+  onCloudPull,
   onApiKeySaved,
   onRecalculatePlan,
   onSwitchUser,
@@ -25,6 +46,11 @@ export default function SettingsModal({
   const [apiKeyInput, setApiKeyInput] = useState('');
   const [keySavedToast, setKeySavedToast] = useState(false);
   const [dataStatus, setDataStatus] = useState('');
+  const [scriptUrlInput, setScriptUrlInput] = useState('');
+  const [syncIdInput, setSyncIdInput] = useState('');
+  const [cloudStatus, setCloudStatus] = useState('');
+  const [cloudBusy, setCloudBusy] = useState(false);
+  const [lastSyncedAt, setLastSyncedAt] = useState('');
   const [confirmReset, setConfirmReset] = useState(false);
   const fileInputRef = useRef(null);
 
@@ -33,7 +59,10 @@ export default function SettingsModal({
     setWeightDate(currentDate);
     if (open) {
       setApiKeyInput(getOpenRouterApiKey());
+      setScriptUrlInput(getAppsScriptUrl());
+      setSyncIdInput(getSyncId());
       setDataStatus('');
+      setCloudStatus('');
       setKeySavedToast(false);
       setConfirmReset(false);
     }
@@ -84,6 +113,38 @@ export default function SettingsModal({
       setDataStatus(err?.message || 'Invalid backup JSON file.');
     }
     e.target.value = '';
+  }
+
+  async function handleCloudPushClick() {
+    setCloudBusy(true);
+    setCloudStatus('');
+    try {
+      saveAppsScriptUrl(scriptUrlInput);
+      saveSyncId(syncIdInput);
+      const res = await onCloudPush?.(syncIdInput.trim(), scriptUrlInput.trim());
+      if (res?.updated_at) setLastSyncedAt(new Date(res.updated_at).toLocaleString());
+      setCloudStatus('Pushed backup to Google Sheet.');
+    } catch (err) {
+      setCloudStatus(err?.message || 'Push failed.');
+    } finally {
+      setCloudBusy(false);
+    }
+  }
+
+  async function handleCloudPullClick() {
+    setCloudBusy(true);
+    setCloudStatus('');
+    try {
+      saveAppsScriptUrl(scriptUrlInput);
+      saveSyncId(syncIdInput);
+      const res = await onCloudPull?.(syncIdInput.trim(), scriptUrlInput.trim());
+      if (res?.updated_at) setLastSyncedAt(new Date(res.updated_at).toLocaleString());
+      setCloudStatus('Restored data from Google Sheet!');
+    } catch (err) {
+      setCloudStatus(err?.message || 'Pull failed.');
+    } finally {
+      setCloudBusy(false);
+    }
   }
 
   const latestWeight = weightLogs.length > 0 ? weightLogs[weightLogs.length - 1] : null;
@@ -274,6 +335,46 @@ export default function SettingsModal({
                   )}
                 </button>
               </form>
+
+              <div className="border-t border-white/[0.07] pt-3 space-y-2.5">
+                <div className="text-xs font-medium text-zinc-300">Cloud Sync (Google Sheets)</div>
+                <input
+                  type="url"
+                  value={scriptUrlInput}
+                  onChange={(e) => setScriptUrlInput(e.target.value)}
+                  placeholder="Apps Script Web App URL"
+                  className="w-full bg-obsidian-800 border border-white/10 rounded-xl px-3 py-2 text-base sm:text-xs text-zinc-100 focus:outline-none focus:border-emerald-500/50"
+                />
+                <input
+                  type="text"
+                  value={syncIdInput}
+                  onChange={(e) => setSyncIdInput(e.target.value)}
+                  placeholder="Sync ID (e.g. sankalp-fit)"
+                  className="w-full bg-obsidian-800 border border-white/10 rounded-xl px-3 py-2 text-base sm:text-xs text-zinc-100 focus:outline-none focus:border-emerald-500/50"
+                />
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    disabled={cloudBusy}
+                    onClick={handleCloudPushClick}
+                    className="inline-flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/30 text-[11px] font-medium text-emerald-300 disabled:opacity-50 transition"
+                  >
+                    <CloudUpload className="h-3.5 w-3.5" /> Push to Cloud
+                  </button>
+                  <button
+                    type="button"
+                    disabled={cloudBusy}
+                    onClick={handleCloudPullClick}
+                    className="inline-flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/30 text-[11px] font-medium text-sky-300 disabled:opacity-50 transition"
+                  >
+                    <CloudDownload className="h-3.5 w-3.5" /> Pull from Cloud
+                  </button>
+                </div>
+                {lastSyncedAt && (
+                  <p className="text-[10px] text-zinc-500">Last synced: {lastSyncedAt}</p>
+                )}
+                {cloudStatus && <p className="text-[11px] text-emerald-400">{cloudStatus}</p>}
+              </div>
 
               <div className="border-t border-white/[0.07] pt-3 space-y-2">
                 <div className="text-xs font-medium text-zinc-300">IndexedDB Backup (FitessianDB)</div>

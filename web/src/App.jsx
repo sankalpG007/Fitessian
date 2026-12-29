@@ -7,6 +7,7 @@ import ChatInput from './components/ChatInput.jsx';
 import SettingsModal from './components/SettingsModal.jsx';
 import OnboardingModal from './components/OnboardingModal.jsx';
 import { isOpenRouterConfigured, parseWithOpenRouter } from './lib/openrouter.js';
+import { saveCloudBackup, loadCloudBackup } from './lib/cloudSync.js';
 import {
   DEFAULT_GOALS,
   getTodayStr,
@@ -272,6 +273,21 @@ export default function App() {
     await reloadAll(dateStr);
   }
 
+  async function handleCloudPush(syncId, scriptUrl) {
+    const backup = await exportDatabase();
+    return saveCloudBackup(syncId, backup, scriptUrl);
+  }
+
+  async function handleCloudPull(syncId, scriptUrl) {
+    const res = await loadCloudBackup(syncId, scriptUrl);
+    if (!res.ok || !res.data) {
+      throw new Error(res.error || 'No backup found for that Sync ID.');
+    }
+    await importDatabase(res.data);
+    await reloadAll(dateStr);
+    return res;
+  }
+
   async function handleOnboardingComplete({ profile, goals: newGoals, startingWeightKg }) {
     const savedProfile = await saveUserProfile(profile);
     const savedGoals = await saveGoals(newGoals);
@@ -371,6 +387,8 @@ export default function App() {
         currentDate={dateStr}
         onExportData={handleExportData}
         onImportData={handleImportData}
+        onCloudPush={handleCloudPush}
+        onCloudPull={handleCloudPull}
         onApiKeySaved={() => setOpenRouterReady(isOpenRouterConfigured())}
         onRecalculatePlan={() => {
           setSettingsOpen(false);
@@ -385,6 +403,10 @@ export default function App() {
         allowClose={Boolean(userProfile)}
         onClose={() => setOnboardingOpen(false)}
         onComplete={handleOnboardingComplete}
+        onDataRestored={async () => {
+          setOnboardingOpen(false);
+          await reloadAll(dateStr);
+        }}
       />
     </div>
   );

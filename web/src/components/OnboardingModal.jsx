@@ -1,5 +1,13 @@
-import React, { useState, useMemo, useEffect } from 'react';
-import { Flame, ArrowLeft, ArrowRight, Check, X, Sparkles } from 'lucide-react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
+import { Flame, ArrowLeft, ArrowRight, Check, X, Sparkles, Upload, CloudDownload } from 'lucide-react';
+import { importDatabase } from '../lib/storage.js';
+import {
+  getAppsScriptUrl,
+  saveAppsScriptUrl,
+  getSyncId,
+  saveSyncId,
+  loadCloudBackup,
+} from '../lib/cloudSync.js';
 
 const AVATAR_OPTIONS = ['🏃', '💪', '🥗', '🧘', '⚡', '🔥'];
 
@@ -77,7 +85,14 @@ function computePlan({ gender, age, heightCm, weightKg, targetWeightKg, activity
   };
 }
 
-export default function OnboardingModal({ open, initialProfile, allowClose = false, onClose, onComplete }) {
+export default function OnboardingModal({
+  open,
+  initialProfile,
+  allowClose = false,
+  onClose,
+  onComplete,
+  onDataRestored,
+}) {
   const [step, setStep] = useState(0);
   const [name, setName] = useState('');
   const [avatar, setAvatar] = useState('🏃');
@@ -92,6 +107,12 @@ export default function OnboardingModal({ open, initialProfile, allowClose = fal
   const [goal, setGoal] = useState('weight_loss');
   const [targetWeightKg, setTargetWeightKg] = useState('68');
   const [dietStyle, setDietStyle] = useState('high_protein');
+  const [showCloudSync, setShowCloudSync] = useState(false);
+  const [syncIdInput, setSyncIdInput] = useState(() => getSyncId());
+  const [scriptUrlInput, setScriptUrlInput] = useState(() => getAppsScriptUrl());
+  const [restoreStatus, setRestoreStatus] = useState('');
+  const [restoring, setRestoring] = useState(false);
+  const fileInputRef = useRef(null);
 
   useEffect(() => {
     if (!open) return;
@@ -150,6 +171,57 @@ export default function OnboardingModal({ open, initialProfile, allowClose = fal
     if (g.id === 'keto') setDietStyle('keto');
     else if (g.id === 'muscle_gain' || g.id === 'weight_loss') setDietStyle('high_protein');
     else setDietStyle('balanced');
+  }
+
+  async function handleImportJsonFile(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setRestoring(true);
+    setRestoreStatus('');
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      await importDatabase(parsed);
+      setRestoreStatus('Backup restored!');
+      await onDataRestored?.();
+    } catch (err) {
+      setRestoreStatus(err?.message || 'Invalid JSON backup file.');
+    } finally {
+      setRestoring(false);
+      e.target.value = '';
+    }
+  }
+
+  async function handleCloudRestore(e) {
+    e.preventDefault();
+    const id = syncIdInput.trim();
+    const url = (scriptUrlInput || getAppsScriptUrl()).trim();
+    if (!url) {
+      setRestoreStatus('Please enter your Google Apps Script URL.');
+      return;
+    }
+    if (!id) {
+      setRestoreStatus('Please enter your Sync ID.');
+      return;
+    }
+    setRestoring(true);
+    setRestoreStatus('');
+    try {
+      saveAppsScriptUrl(url);
+      saveSyncId(id);
+      const res = await loadCloudBackup(id, url);
+      if (!res.ok || !res.data) {
+        setRestoreStatus(res.error || 'No backup found for that Sync ID.');
+        return;
+      }
+      await importDatabase(res.data);
+      setRestoreStatus('Synced from Google Sheet!');
+      await onDataRestored?.();
+    } catch (err) {
+      setRestoreStatus(err?.message || 'Cloud sync failed.');
+    } finally {
+      setRestoring(false);
+    }
   }
 
   function handleFinish() {
@@ -270,6 +342,72 @@ export default function OnboardingModal({ open, initialProfile, allowClose = fal
                     </button>
                   ))}
                 </div>
+              </div>
+
+              <div className="pt-3 border-t border-white/[0.08] space-y-2.5">
+                <p className="text-[11px] text-zinc-400 text-center">
+                  Already have Fitessian data?
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    disabled={restoring}
+                    onClick={() => fileInputRef.current?.click()}
+                    className="inline-flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl bg-obsidian-800 hover:bg-obsidian-700 border border-white/10 text-[11px] font-medium text-zinc-200 transition"
+                  >
+                    <Upload className="h-3.5 w-3.5 text-sky-400" /> Import JSON Backup
+                  </button>
+                  <button
+                    type="button"
+                    disabled={restoring}
+                    onClick={() => setShowCloudSync((v) => !v)}
+                    className="inline-flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl bg-obsidian-800 hover:bg-obsidian-700 border border-white/10 text-[11px] font-medium text-emerald-300 transition"
+                  >
+                    <CloudDownload className="h-3.5 w-3.5 text-emerald-400" /> Sync from Google Sheet
+                  </button>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="application/json,.json"
+                    onChange={handleImportJsonFile}
+                    className="hidden"
+                  />
+                </div>
+
+                {showCloudSync && (
+                  <form
+                    onSubmit={handleCloudRestore}
+                    className="rounded-xl bg-obsidian-800/80 border border-white/10 p-3 space-y-2"
+                  >
+                    {!import.meta.env.VITE_APPS_SCRIPT_URL && (
+                      <input
+                        type="url"
+                        value={scriptUrlInput}
+                        onChange={(e) => setScriptUrlInput(e.target.value)}
+                        placeholder="Apps Script Web App URL"
+                        className="w-full bg-obsidian-900 border border-white/10 rounded-lg px-2.5 py-2 text-base sm:text-xs text-zinc-100 focus:outline-none focus:border-emerald-400/60"
+                      />
+                    )}
+                    <input
+                      type="text"
+                      value={syncIdInput}
+                      onChange={(e) => setSyncIdInput(e.target.value)}
+                      placeholder="Sync ID (e.g. sankalp-fit)"
+                      className="w-full bg-obsidian-900 border border-white/10 rounded-lg px-2.5 py-2 text-base sm:text-xs text-zinc-100 focus:outline-none focus:border-emerald-400/60"
+                    />
+                    <button
+                      type="submit"
+                      disabled={restoring}
+                      className="w-full py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-obsidian-950 text-xs font-semibold transition"
+                    >
+                      {restoring ? 'Syncing...' : 'Restore My Data'}
+                    </button>
+                  </form>
+                )}
+
+                {restoreStatus && (
+                  <p className="text-[11px] text-center text-emerald-300">{restoreStatus}</p>
+                )}
               </div>
             </div>
           )}
