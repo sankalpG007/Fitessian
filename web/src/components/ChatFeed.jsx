@@ -1,5 +1,5 @@
-import React, { useEffect, useRef } from 'react';
-import { Camera, Mic, Scale } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Camera, Mic, Scale, Pencil, Check, X, Loader2 } from 'lucide-react';
 import EntryCard from './EntryCard.jsx';
 
 const STARTER_PROMPTS = [
@@ -15,11 +15,15 @@ export default function ChatFeed({
   loading,
   userProfile,
   onQuickPrompt,
+  onEditMessage,
   onUpdateEntry,
   onDeleteEntry,
   onToggleFavorite,
 }) {
   const bottomRef = useRef(null);
+  const [editingMsgId, setEditingMsgId] = useState(null);
+  const [editDraft, setEditDraft] = useState('');
+  const [reparsingMsgId, setReparsingMsgId] = useState(null);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -80,11 +84,13 @@ export default function ChatFeed({
         {messages.map((msg) => {
           const isUser = msg.role === 'user';
           const linkedEntries = entriesByMessage[msg.id] || [];
+          const isEditing = isUser && editingMsgId === msg.id;
+          const isReparsing = isUser && reparsingMsgId === msg.id;
 
           return (
             <div
               key={msg.id}
-              className={`flex animate-fade-in-up ${isUser ? 'justify-end' : 'justify-start'}`}
+              className={`group flex animate-fade-in-up ${isUser ? 'justify-end' : 'justify-start'}`}
             >
               <div
                 className={`max-w-[88%] sm:max-w-[80%] rounded-2xl px-3.5 py-2.5 space-y-2 ${
@@ -100,9 +106,52 @@ export default function ChatFeed({
                     className="rounded-xl max-h-56 w-auto object-cover border border-black/15"
                   />
                 )}
-                <p className={`text-sm leading-relaxed whitespace-pre-wrap ${isUser ? 'font-medium' : ''}`}>
-                  {msg.content}
-                </p>
+
+                {isEditing ? (
+                  <div className="space-y-2 min-w-[220px]">
+                    <textarea
+                      rows={2}
+                      value={editDraft}
+                      onChange={(e) => setEditDraft(e.target.value)}
+                      autoFocus
+                      className="w-full bg-obsidian-950/80 border border-white/20 rounded-xl px-2.5 py-2 text-base sm:text-sm text-zinc-100 focus:outline-none focus:border-emerald-300 resize-none"
+                    />
+                    <div className="flex items-center justify-end gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingMsgId(null);
+                          setEditDraft('');
+                        }}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-obsidian-950/60 text-zinc-200 hover:bg-obsidian-950/90 text-[11px] font-medium transition"
+                      >
+                        <X className="h-3 w-3" /> Cancel
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!editDraft.trim() || editDraft.trim() === (msg.content || '').trim()}
+                        onClick={async () => {
+                          const trimmed = editDraft.trim();
+                          if (!trimmed || trimmed === (msg.content || '').trim()) return;
+                          setEditingMsgId(null);
+                          setReparsingMsgId(msg.id);
+                          try {
+                            await onEditMessage?.(msg.id, trimmed);
+                          } finally {
+                            setReparsingMsgId(null);
+                          }
+                        }}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-obsidian-950 text-emerald-300 hover:text-emerald-200 disabled:opacity-40 text-[11px] font-semibold transition"
+                      >
+                        <Check className="h-3 w-3" /> Save &amp; Re-parse
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <p className={`text-sm leading-relaxed whitespace-pre-wrap ${isUser ? 'font-medium' : ''}`}>
+                    {msg.content}
+                  </p>
+                )}
 
                 {!isUser && linkedEntries.length > 0 && (
                   <div className="space-y-1.5 pt-1">
@@ -119,14 +168,35 @@ export default function ChatFeed({
                 )}
 
                 <div
-                  className={`text-[10px] tabular-nums ${
-                    isUser ? 'text-obsidian-950/60 text-right' : 'text-zinc-500'
+                  className={`flex items-center gap-1.5 text-[10px] tabular-nums ${
+                    isUser ? 'text-obsidian-950/70 justify-end' : 'text-zinc-500'
                   }`}
                 >
-                  {new Date(msg.created_at).toLocaleTimeString([], {
-                    hour: '2-digit',
-                    minute: '2-digit',
-                  })}
+                  {isReparsing && (
+                    <span className="inline-flex items-center gap-1 text-obsidian-950 font-medium">
+                      <Loader2 className="h-3 w-3 animate-spin" /> Re-parsing...
+                    </span>
+                  )}
+                  {isUser && !isEditing && !isReparsing && onEditMessage && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingMsgId(msg.id);
+                        setEditDraft(msg.content || '');
+                      }}
+                      className="p-0.5 rounded text-obsidian-950/50 hover:text-obsidian-950 sm:opacity-60 sm:group-hover:opacity-100 transition"
+                      title="Edit message & re-parse"
+                      aria-label="Edit message"
+                    >
+                      <Pencil className="h-3 w-3" />
+                    </button>
+                  )}
+                  <span>
+                    {new Date(msg.created_at).toLocaleTimeString([], {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })}
+                  </span>
                 </div>
               </div>
             </div>

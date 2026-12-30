@@ -286,6 +286,37 @@ export async function deleteEntry(id) {
   await db.entries.delete(id);
 }
 
+export async function updateMessageContent(messageId, newContent) {
+  const existing = await db.journal_messages.get(messageId);
+  if (!existing) return null;
+  const updated = {
+    ...existing,
+    content: newContent,
+  };
+  await db.journal_messages.put(updated);
+  return updated;
+}
+
+export async function updateAssistantMessage(messageId, newContent, intent) {
+  const existing = await db.journal_messages.get(messageId);
+  if (!existing) return null;
+  const updated = {
+    ...existing,
+    content: newContent,
+    ...(intent ? { intent } : {}),
+  };
+  await db.journal_messages.put(updated);
+  return updated;
+}
+
+export async function deleteEntriesByMessageId(messageId) {
+  if (!messageId) return;
+  const linked = await db.entries.where('message_id').equals(messageId).toArray();
+  if (linked.length > 0) {
+    await db.entries.bulkDelete(linked.map((e) => e.id));
+  }
+}
+
 // --- Favorites ---
 export async function loadFavorites() {
   const all = await db.entries.toArray();

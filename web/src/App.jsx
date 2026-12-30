@@ -28,6 +28,9 @@ import {
   addEntry,
   updateEntry,
   deleteEntry,
+  updateMessageContent,
+  updateAssistantMessage,
+  deleteEntriesByMessageId,
   loadFavorites,
   loadWeightLogs,
   upsertWeightLog,
@@ -318,6 +321,98 @@ export default function App() {
     scheduleAutoPush();
   }
 
+  async function handleEditUserMessage(userMessageId, newContent) {
+    const trimmed = (newContent || '').trim();
+    if (!trimmed) return;
+
+    const msgIdx = messages.findIndex((m) => m.id === userMessageId);
+    if (msgIdx === -1) return;
+    const userMsg = messages[msgIdx];
+    if (trimmed === (userMsg.content || '').trim()) return;
+
+    const nextMsg = messages[msgIdx + 1];
+    const assistantMsg = nextMsg && nextMsg.role === 'assistant' ? nextMsg : null;
+
+    // Update user message in IndexedDB
+    await updateMessageContent(userMessageId, trimmed);
+    setMessages((prev) =>
+      prev.map((m) => (m.id === userMessageId ? { ...m, content: trimmed } : m)),
+    );
+
+    try {
+      const otherEntries = assistantMsg
+        ? entries.filter((e) => e.message_id !== assistantMsg.id)
+        : entries;
+
+      const ai = await parseWithOpenRouter({
+        text: trimmed,
+        imageBase64: userMsg.image_data || null,
+        imageMimeType: 'image/jpeg',
+        goals,
+        recentEntries: otherEntries,
+        summary,
+        dateStr: userMsg.log_date || dateStr,
+        userProfile,
+      });
+
+      let targetAssistantId = assistantMsg?.id || null;
+      if (targetAssistantId) {
+        await deleteEntriesByMessageId(targetAssistantId);
+        await updateAssistantMessage(targetAssistantId, ai.reply, ai.intent);
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === targetAssistantId ? { ...m, content: ai.reply, intent: ai.intent } : m,
+          ),
+        );
+      } else {
+        const createdAssistant = await addMessage({
+          log_date: userMsg.log_date || dateStr,
+          role: 'assistant',
+          content: ai.reply,
+          intent: ai.intent,
+        });
+        targetAssistantId = createdAssistant.id;
+        setMessages((prev) => {
+          const copy = [...prev];
+          copy.splice(msgIdx + 1, 0, createdAssistant);
+          return copy;
+        });
+      }
+
+      const newEntries = [];
+      if (ai.intent === 'log_entries' && ai.entries.length > 0) {
+        for (const item of ai.entries) {
+          const saved = await addEntry({
+            ...item,
+            message_id: targetAssistantId,
+            log_date: userMsg.log_date || dateStr,
+            logged_at: userMsg.created_at || new Date().toISOString(),
+          });
+          newEntries.push(saved);
+        }
+      } else if (ai.intent === 'log_weight' && ai.weight_kg != null) {
+        await upsertWeightLog(userMsg.log_date || dateStr, ai.weight_kg, 'Edited via chat');
+        const updatedWeights = await loadWeightLogs();
+        setWeightLogs(updatedWeights);
+      }
+
+      setEntries((prev) => [
+        ...prev.filter((e) => e.message_id !== targetAssistantId),
+        ...newEntries,
+      ]);
+      await refreshFavorites();
+      scheduleAutoPush();
+    } catch (err) {
+      if (assistantMsg) {
+        const errText = err?.message || 'Failed to re-parse edited message.';
+        await updateAssistantMessage(assistantMsg.id, errText, 'qa');
+        setMessages((prev) =>
+          prev.map((m) => (m.id === assistantMsg.id ? { ...m, content: errText } : m)),
+        );
+      }
+    }
+  }
+
   async function handleUpdateEntry(id, patch) {
     const updated = await updateEntry(id, patch);
     if (updated) {
@@ -475,6 +570,7 @@ export default function App() {
         loading={sending}
         userProfile={userProfile}
         onQuickPrompt={(prompt) => handleSend({ text: prompt })}
+        onEditMessage={handleEditUserMessage}
         onUpdateEntry={handleUpdateEntry}
         onDeleteEntry={handleDeleteEntry}
         onToggleFavorite={handleToggleFavorite}
